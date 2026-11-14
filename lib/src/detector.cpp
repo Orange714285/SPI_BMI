@@ -120,10 +120,6 @@ void Detector::detect_and_draw_lights(cv::Mat &bayer_frame)
 
         m_vision_data.m_target_pixel_x = static_cast<int>(sum_x / area) + roi_x0;
         m_vision_data.m_target_pixel_y = static_cast<int>(sum_y / area) + roi_y0;
-        if (m_vision_data.m_target_status == 0)
-        {
-            std::cout << "[INFO] Found target!" << std::endl;
-        }
         m_vision_data.m_target_status = 1;
 
         cv::rectangle(bayer_frame, best_bbox_on_frame, cv::Scalar(255, 255, 0), 1);
@@ -133,10 +129,6 @@ void Detector::detect_and_draw_lights(cv::Mat &bayer_frame)
     {
         m_vision_data.m_target_pixel_x = 0;
         m_vision_data.m_target_pixel_y = 0;
-        if (m_vision_data.m_target_status == 1)
-        {
-            std::cout << "[INFO] Lost target!" << std::endl;
-        }
         m_vision_data.m_target_status = 0;
         m_state = State::LOST;
     }

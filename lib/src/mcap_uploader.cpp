@@ -25,8 +25,20 @@ bool upload_mcap(const std::vector<std::string>& local_paths)
     // 全部 argv 都在 fork 之前组装好：子进程里不再做任何可能分配内存的操作，
     // 避免多线程 fork 后撞上其它线程持有的分配器锁。
     std::vector<std::string> args;
-    args.reserve(local_paths.size() + 2);
+    args.reserve(local_paths.size() + 14);
     args.push_back("scp");
+    // 退出阶段不得等待密码或主机指纹交互。使用专用上传密钥；首次连接只接受新主机，
+    // 已记录主机的指纹发生变化时仍会拒绝连接。
+    args.push_back("-i");
+    args.push_back(config::MCAP_UPLOAD_IDENTITY_FILE);
+    args.push_back("-o");
+    args.push_back("BatchMode=yes");
+    args.push_back("-o");
+    args.push_back("ConnectTimeout=5");
+    args.push_back("-o");
+    args.push_back("StrictHostKeyChecking=accept-new");
+    args.push_back("-o");
+    args.push_back(std::string("UserKnownHostsFile=") + config::MCAP_UPLOAD_KNOWN_HOSTS_FILE);
     for (const auto& path : local_paths)
     {
         args.push_back(path);

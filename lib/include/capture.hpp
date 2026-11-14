@@ -34,12 +34,15 @@ public:
     // timestamp_ns 为 0 时使用当前系统时间；预录数据可传入原始采样时间。
     bool update_car_data(const CarData& car_data, uint64_t timestamp_ns = 0);
 
-    /// @brief 异步写入一帧 JPEG 压缩视频帧到 mcap（非阻塞，入队后立即返回）
-    bool write_video_frame(const cv::Mat& frame, int jpeg_quality = 70);
+    /// @brief 异步写入一帧 JPEG 压缩视频帧到 mcap（非阻塞，入队后立即返回）。
+    /// timestamp_ns 为 0 时使用当前系统时间，预录帧传入原始采样时间。
+    bool write_video_frame(const cv::Mat& frame, int jpeg_quality = 70,
+                           uint64_t timestamp_ns = 0);
 
     /// @brief 写入一帧视觉检测数据到 mcap（线程安全）
     bool write_vision_data(int target_pixel_x, int target_pixel_y,
-                           int target_status, int frame_dt_ms, int video_fps);
+                           int target_status, int frame_dt_ms, int video_fps,
+                           uint64_t timestamp_ns = 0);
 
     void finish();
 
@@ -51,7 +54,8 @@ public:
 private:
     bool init();
 
-    static constexpr size_t kMaxQueueSize = 3;  // 队列上限（满则丢旧帧）
+    // 可容纳 0.2 秒图像预录及少量编码积压；满时仍丢弃最旧帧保护内存。
+    static constexpr size_t kMaxQueueSize = 64;
 
     // ── 文件路径 ──
     std::string m_mcap_path{};

@@ -1,3 +1,7 @@
 build/
 bag/
 document/
+
+# Local Feishu Wiki reader state and generated exports.
+.feishu-wiki-profile/
+docs/feishu-wiki/

@@ -203,7 +203,8 @@ bool Capturer::update_car_data(const CarData& car_data, uint64_t timestamp_ns)
     return true;
 }
 
-bool Capturer::write_video_frame(const cv::Mat& frame, int jpeg_quality)
+bool Capturer::write_video_frame(const cv::Mat& frame, int jpeg_quality,
+                                 uint64_t timestamp_ns)
 {
     if (!m_opened || frame.empty())
         return false;
@@ -212,10 +213,13 @@ bool Capturer::write_video_frame(const cv::Mat& frame, int jpeg_quality)
     cv::Mat cloned = frame.clone();
 
     // 2. 时间戳
-    auto now = std::chrono::system_clock::now();
-    auto ns  = std::chrono::duration_cast<std::chrono::nanoseconds>(
-                  now.time_since_epoch()
-              ).count();
+    if (timestamp_ns == 0)
+    {
+        const auto now = std::chrono::system_clock::now();
+        timestamp_ns = static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(
+                now.time_since_epoch()).count());
+    }
 
     // 3. 构造帧并入队（非阻塞，后台线程负责编码+序列化+磁盘写入）
     EncodedFrame ef;
@@ -223,8 +227,8 @@ bool Capturer::write_video_frame(const cv::Mat& frame, int jpeg_quality)
     ef.jpeg_quality = jpeg_quality;
     ef.channel_id   = m_video_channel->id;
     ef.sequence     = m_video_sequence++;
-    ef.log_time     = ns;
-    ef.publish_time = ns;
+    ef.log_time     = timestamp_ns;
+    ef.publish_time = timestamp_ns;
 
     {
         std::lock_guard<std::mutex> lock(m_queue_mutex);
@@ -240,7 +244,8 @@ bool Capturer::write_video_frame(const cv::Mat& frame, int jpeg_quality)
 }
 
 bool Capturer::write_vision_data(int target_pixel_x, int target_pixel_y,
-                                 int target_status, int frame_dt_ms, int video_fps)
+                                 int target_status, int frame_dt_ms, int video_fps,
+                                 uint64_t timestamp_ns)
 {
     if (!m_opened) return false;
 
@@ -255,16 +260,19 @@ bool Capturer::write_vision_data(int target_pixel_x, int target_pixel_y,
     );
     m_vision_builder.Finish(vision);
 
-    auto now = std::chrono::system_clock::now();
-    auto ns  = std::chrono::duration_cast<std::chrono::nanoseconds>(
-                  now.time_since_epoch()
-              ).count();
+    if (timestamp_ns == 0)
+    {
+        const auto now = std::chrono::system_clock::now();
+        timestamp_ns = static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(
+                now.time_since_epoch()).count());
+    }
 
     mcap::Message msg;
     msg.channelId   = m_vision_channel->id;
     msg.sequence    = m_vision_sequence++;
-    msg.logTime     = ns;
-    msg.publishTime = ns;
+    msg.logTime     = timestamp_ns;
+    msg.publishTime = timestamp_ns;
     msg.data        = reinterpret_cast<std::byte*>(m_vision_builder.GetBufferPointer());
     msg.dataSize    = m_vision_builder.GetSize();
 

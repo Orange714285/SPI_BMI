@@ -9,8 +9,13 @@ public:
     CascadedPIDController();
 
     // 顺序：左上、右上、右下、左下。
-    bool initialize_servos(int left_upper_us, int right_upper_us,
-                           int right_lower_us, int left_lower_us);
+    // init_* 为初始化/开控前中值；control_* 为开控后叠加控制量的中值。
+    bool initialize_servos(int init_left_upper_us, int init_right_upper_us,
+                           int init_right_lower_us, int init_left_lower_us,
+                           int control_left_upper_us, int control_right_upper_us,
+                           int control_right_lower_us, int control_left_lower_us);
+    // 左上、左下、右下、右上依次执行：-200 us、+200 us、归中；动作间隔 0.2 s。
+    bool servo_self_test();
 
     // 目标顺序：x/y/z 角速度前馈（deg/s），roll/pitch/yaw 姿态目标（deg）。
     bool control(float target_x_rate, float target_y_rate, float target_z_rate,
@@ -31,7 +36,10 @@ public:
         return servo_deltas_us_;
     }
     PigpioServoDriver servo_driver_;
-    std::array<int, 4> center_us_{{1500, 1500, 1500, 1500}};
+    // 开控前保持的中位（初始化/自检使用）。
+    std::array<int, 4> init_center_us_{{1500, 1500, 1500, 1500}};
+    // 开控后控制输出叠加的中位。
+    std::array<int, 4> control_center_us_{{1500, 1500, 1500, 1500}};
 private:
     float calculate_pid(int index, float error, float dt,
                         const std::array<float, 3>& kp,

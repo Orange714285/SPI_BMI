@@ -1,3 +1,6 @@
+#pragma once
+// Legacy BMI055 register definitions, retained for old-board reference only.
+// The active V1.0 MPU-6500 driver keeps its register map in bmi055_driver.cpp.
 
 /* 加速度计 ACC 寄存器地址 */
 #define ACC_BGW_CHIPID          0x00

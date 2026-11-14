@@ -7,8 +7,8 @@
 
 class PigpioServoDriver {
 public:
-    // 顺序固定为：左上(12)、右上(19)、右下(18)、左下(27)，BCM 编号。
-    static constexpr std::array<unsigned, 4> GPIO_PINS{{12, 19, 18, 27}};
+    // V1.0：内部通道顺序固定为左上、右上、右下、左下，使用 BCM GPIO 编号。
+    static constexpr std::array<unsigned, 4> GPIO_PINS{{27, 12, 13, 18}};
 
     PigpioServoDriver();
     ~PigpioServoDriver();
@@ -17,6 +17,8 @@ public:
 
     bool is_ready() const { return ready_; }
     bool write_pulsewidths(const std::array<int, 4>& pulsewidth_us);
+    // 停止 PWM 输出并使舵机失能。
+    void disable();
 
 private:
     void pwm_loop();

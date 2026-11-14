@@ -60,6 +60,18 @@ bool PigpioServoDriver::write_pulsewidths(
     return true;
 }
 
+void PigpioServoDriver::disable()
+{
+    if (!ready_) return;
+
+    // 先停止 PWM 线程，确保之后不会再写回旧脉宽，再把四路输出置 0。
+    running_.store(false);
+    if (pwm_thread_.joinable()) pwm_thread_.join();
+    for (const unsigned pin : GPIO_PINS) {
+        gpioPWM(pin, 0);
+    }
+}
+
 void PigpioServoDriver::pwm_loop()
 {
     // 独立线程固定以 320 Hz 读取最新脉宽并更新四路 PWM。

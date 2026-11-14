@@ -102,9 +102,9 @@ def read_gyro_data(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
             )
             filtered_rates.append(
                 (
-                    car_data.GyroFrdXDps(),
-                    car_data.GyroFrdYDps(),
-                    car_data.GyroFrdZDps(),
+                    car_data.GyroFilteredFrdXDps(),
+                    car_data.GyroFilteredFrdYDps(),
+                    car_data.GyroFilteredFrdZDps(),
                 )
             )
 

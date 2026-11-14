@@ -76,6 +76,22 @@ public:
     float cpu_clock_mhz = 0.0f;
     float cpu_temp_c = 0.0f;
 
+    // 按姿态帧数降采样输出。sample_interval=40 表示每 40 次调用输出一次；
+    // sample_interval=0 表示禁用，返回 true 表示本次确实执行了输出。
+    bool output_attitude_every(uint32_t sample_interval)
+    {
+        if (sample_interval == 0) return false;
+        if (++attitude_output_counter_ < sample_interval) return false;
+
+        attitude_output_counter_ = 0;
+        std::printf(
+            "[ATTITUDE] roll=%.3f deg, yaw=%.3f deg, pitch=%.3f deg\n",
+            static_cast<double>(attitude_roll_deg),
+            static_cast<double>(attitude_yaw_deg),
+            static_cast<double>(attitude_pitch_deg));
+        return true;
+    }
+
     void data_update(
         int flying_state,
         float acc_raw_x, float acc_raw_y, float acc_raw_z,
@@ -123,4 +139,7 @@ public:
         cpu_clock_mhz = clock_mhz;
         cpu_temp_c = temp_c;
     }
+
+private:
+    uint32_t attitude_output_counter_ = 0;
 };

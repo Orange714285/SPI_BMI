@@ -1,14 +1,22 @@
 #pragma once
 
 #include <cstdint>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
 
 #include <Eigen/Core>
 
 #include "spi_bmi055_protocol.hpp"
 
+// Compatibility facade: the public shape is retained for the established
+// acquisition/attitude architecture; PCB V1.0 is backed by an MPU-6500.
 class BMI055
 {
 public:
+    ~BMI055();
     // 生命周期
     bool BMI055_init();
     bool BMI055_stop();
@@ -27,6 +35,8 @@ public:
     bool acc_get_accd_y_mg();
     bool acc_get_accd_z_mg();
     bool acc_get_accd_all_mg();
+    // MPU-6500 原子读取：一次 SPI burst 同时取得同一寄存器快照中的六轴数据。
+    bool imu_get_all_data();
     float acc_get_mg(uint8_t lsb, uint8_t msb);
 
     // 陀螺仪配置与状态
@@ -54,4 +64,20 @@ public:
     // 运行状态与底层通信
     int index = 0;
     SPI_BMI055_Protocol m_spi;
+
+private:
+    bool imu_read_hardware(Eigen::Vector3f& acc_mg, Eigen::Vector3f& gyro_raw_dps);
+    bool start_acquisition();
+    void acquisition_loop();
+
+    std::atomic<bool> m_acquisition_running{false};
+    std::thread m_acquisition_thread;
+    std::mutex m_sample_mutex;
+    std::condition_variable m_sample_cv;
+    Eigen::Vector3f m_latest_acc_mg = Eigen::Vector3f::Zero();
+    Eigen::Vector3f m_latest_gyro_raw_dps = Eigen::Vector3f::Zero();
+    uint64_t m_sample_sequence = 0;
+    uint64_t m_delivered_sequence = 0;
+    std::atomic<uint64_t> m_acquisition_samples{0};
+    std::chrono::steady_clock::time_point m_acquisition_started_at{};
 };
