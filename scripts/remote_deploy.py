@@ -3,6 +3,9 @@ import os
 import sys
 import time
 
+# 默认使用当前树莓派地址，可用 PI_HOST 环境变量覆盖。
+PI_HOST = os.environ.get("PI_HOST", "192.168.0.146")
+
 def run_with_password(cmd, password):
     master, slave = pty.openpty()
     pid = os.fork()
@@ -40,10 +43,10 @@ def run_with_password(cmd, password):
         _, status = os.waitpid(pid, 0)
         return status
 
-print("\nUploading check_frequency.py to Raspberry Pi...")
-scp_cmd = ["scp", "check_frequency.py", "rp@10.42.0.219:~/check_frequency.py"]
+print(f"\nUploading check_frequency.py to {PI_HOST}...")
+scp_cmd = ["scp", "check_frequency.py", f"rp@{PI_HOST}:~/check_frequency.py"]
 run_with_password(scp_cmd, "ubuntu")
 
-print("\nRunning check_frequency.py on Raspberry Pi...")
-ssh_cmd = ["ssh", "rp@10.42.0.219", "python3 ~/check_frequency.py"]
+print(f"\nRunning check_frequency.py on {PI_HOST}...")
+ssh_cmd = ["ssh", f"rp@{PI_HOST}", "python3 ~/check_frequency.py"]
 run_with_password(ssh_cmd, "ubuntu")

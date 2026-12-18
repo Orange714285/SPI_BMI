@@ -5,57 +5,70 @@ namespace config {
 
 
 // --- Roll 双环 ---
-inline constexpr float ROLL_ANGLE_KP = 10.0f;
-inline constexpr float ROLL_ANGLE_KI = 1.5f;
+inline constexpr float ROLL_ANGLE_KP = 20.0f;
+inline constexpr float ROLL_ANGLE_KI = 8.0f;
 inline constexpr float ROLL_ANGLE_KD = 0.0f;
-inline constexpr float X_RATE_KP = 2.5f;
-inline constexpr float X_RATE_KI = 1.5f;
+inline constexpr float X_RATE_KP = 1.2f;
+inline constexpr float X_RATE_KI = 0.1f;
 inline constexpr float X_RATE_KD = 0.0f;
 
 // --- Yaw 双环 --- 
-inline constexpr float YAW_ANGLE_KP = 20.0f;
-inline constexpr float YAW_ANGLE_KI = 3.0f;
+inline constexpr float YAW_ANGLE_KP = 25.0f;
+inline constexpr float YAW_ANGLE_KI = 6.0f;
 inline constexpr float YAW_ANGLE_KD = 0.0f;
-inline constexpr float Z_RATE_KP = 5.0f;
+inline constexpr float Z_RATE_KP = 3.0f;
 inline constexpr float Z_RATE_KI = 0.0f;
 inline constexpr float Z_RATE_KD = 0.0f;
 
 // // --- Pitch 双环 ---
-// inline constexpr float PITCH_ANGLE_KP = 5.0f;
-// inline constexpr float PITCH_ANGLE_KI = 0.0f;
-// inline constexpr float PITCH_ANGLE_KD = 0.0f;
-// inline constexpr float Y_RATE_KP = 6.0f;
-// inline constexpr float Y_RATE_KI = 0.0f;
-// inline constexpr float Y_RATE_KD = 0.0f;    
-inline constexpr float PITCH_ANGLE_KP = 5.0f;   
+ 
+inline constexpr float PITCH_ANGLE_KP = 0.0f;   
 inline constexpr float PITCH_ANGLE_KI = 0.0f;
 inline constexpr float PITCH_ANGLE_KD = 0.0f;
-inline constexpr float Y_RATE_KP = 4.0f;
+inline constexpr float Y_RATE_KP = 0.0f;
 inline constexpr float Y_RATE_KI = 0.0f;
 inline constexpr float Y_RATE_KD = 0.0f;    
-// inline constexpr float ROLL_ANGLE_KP = 0;
-// inline constexpr float ROLL_ANGLE_KI = 0;
-// inline constexpr float ROLL_ANGLE_KD = 0;
-// inline constexpr float X_RATE_KP = 0;
-// inline constexpr float X_RATE_KI = 0;
-// inline constexpr float X_RATE_KD = 0;
 
-// // --- Yaw 双环 --- 
-// inline constexpr float YAW_ANGLE_KP =0;
-// inline constexpr float YAW_ANGLE_KI = 0;
-// inline constexpr float YAW_ANGLE_KD = 0;
-// inline constexpr float Z_RATE_KP = 0;
-// inline constexpr float Z_RATE_KI = 0;
-// inline constexpr float Z_RATE_KD = 0;
+// --- 第二阶段 PID（初始复制第一阶段，后续可独立调整）---
+// Roll
+inline constexpr float STAGE_TWO_ROLL_ANGLE_KP = 15.0f;
+inline constexpr float STAGE_TWO_ROLL_ANGLE_KI = 0.0f;
+inline constexpr float STAGE_TWO_ROLL_ANGLE_KD = 0.0f;
+inline constexpr float STAGE_TWO_X_RATE_KP = 1.3f;
+inline constexpr float STAGE_TWO_X_RATE_KI = 0.1f;
+inline constexpr float STAGE_TWO_X_RATE_KD = 0.0f;
 
-// // --- Pitch 双环 ---
-// inline constexpr float PITCH_ANGLE_KP = 0;
-// inline constexpr float PITCH_ANGLE_KI = 0;
-// inline constexpr float PITCH_ANGLE_KD = 0;
-// inline constexpr float Y_RATE_KP = 0;
-// inline constexpr float Y_RATE_KI = 0;
-// inline constexpr float Y_RATE_KD = 0;
+// Yaw
+inline constexpr float STAGE_TWO_YAW_ANGLE_KP = 11.0f;
+inline constexpr float STAGE_TWO_YAW_ANGLE_KI = 3.0f;
+inline constexpr float STAGE_TWO_YAW_ANGLE_KD = 0.0f;
+inline constexpr float STAGE_TWO_Z_RATE_KP = 3.0f;
+inline constexpr float STAGE_TWO_Z_RATE_KI = 0.0f;
+inline constexpr float STAGE_TWO_Z_RATE_KD = 0.0f;
 
+// Pitch
+inline constexpr float STAGE_TWO_PITCH_ANGLE_KP = 0.0f;
+inline constexpr float STAGE_TWO_PITCH_ANGLE_KI = 0.0f;
+inline constexpr float STAGE_TWO_PITCH_ANGLE_KD = 0.0f;
+inline constexpr float STAGE_TWO_Y_RATE_KP = 0.0f;
+inline constexpr float STAGE_TWO_Y_RATE_KI = 0.0f;
+inline constexpr float STAGE_TWO_Y_RATE_KD = 0.0f;  
+
+// --- 气动增益调度：scale = v_ref^2 / v(t)^2 ---
+inline constexpr int   AERO_SCALE_ENABLE = 1;
+inline constexpr float AERO_REF_SPEED_MPS = 19.72f; // 飞行段最大速度 v(0)
+inline constexpr float AERO_SCALE_MIN = 0.8f;
+inline constexpr float AERO_SCALE_MAX = 2.5f;
+
+// 速度模型：vx = VX0*exp(-decay*t), vy = VY0*exp(-decay*t)+VY_OFFSET
+inline constexpr float AERO_MODEL_VX0_MPS = 17.08f;
+inline constexpr float AERO_MODEL_VY0_MPS = 46.84f;
+inline constexpr float AERO_MODEL_VY_OFFSET_MPS = -36.98f;
+inline constexpr float AERO_MODEL_DECAY_PER_S = 0.265f;
+inline constexpr float AERO_MODEL_MAX_TIME_S = 1.8f;
+
+
+ 
 // pitch 通道极性：台架验证若发现方向相反，置 -1.0f 即可，无需改代码。
 inline constexpr float PITCH_CHANNEL_SIGN = 1.0f;
 
@@ -71,25 +84,19 @@ inline constexpr int SERVO_SELF_TEST_DELTA_US = 200;
 inline constexpr int SERVO_SELF_TEST_STEP_MS = 200;
 
 // 舵机中位（us），顺序均为左上、右上、右下、左下。
-// 第一组：上电初始化/自检中值；发射初期未开控时舵机保持该预置中值。
-// 当前等效预偏：Yaw -58、Roll -37、Pitch 0（相对第二组）。
-// inline constexpr int SERVO_INIT_CENTER_LEFT_UPPER_US = 1315;
-// inline constexpr int SERVO_INIT_CENTER_RIGHT_UPPER_US = 1320;
-// inline constexpr int SERVO_INIT_CENTER_RIGHT_LOWER_US = 1561;
-// inline constexpr int SERVO_INIT_CENTER_LEFT_LOWER_US = 1531;
+// // 第一组：上电初始化/自检中值；发射初期未开控时舵机保持该预置中值。
 
-inline constexpr int SERVO_INIT_CENTER_LEFT_UPPER_US = 1425;
-inline constexpr int SERVO_INIT_CENTER_RIGHT_UPPER_US = 1435;
-inline constexpr int SERVO_INIT_CENTER_RIGHT_LOWER_US = 1370;
-inline constexpr int SERVO_INIT_CENTER_LEFT_LOWER_US = 1580;
+inline constexpr int SERVO_INIT_CENTER_LEFT_UPPER_US = 1520;
+inline constexpr int SERVO_INIT_CENTER_RIGHT_UPPER_US = 1410;
+inline constexpr int SERVO_INIT_CENTER_RIGHT_LOWER_US = 1425;
+inline constexpr int SERVO_INIT_CENTER_LEFT_LOWER_US = 1475;
 
 
 // 第二组：发射后开控时期的中值，控制量叠加在该中值上。
-inline constexpr int SERVO_CONTROL_CENTER_LEFT_UPPER_US = 1425;
-inline constexpr int SERVO_CONTROL_CENTER_RIGHT_UPPER_US = 1435;
-inline constexpr int SERVO_CONTROL_CENTER_RIGHT_LOWER_US = 1370;
-inline constexpr int SERVO_CONTROL_CENTER_LEFT_LOWER_US = 1580;
-
+inline constexpr int SERVO_CONTROL_CENTER_LEFT_UPPER_US = 1520;
+inline constexpr int SERVO_CONTROL_CENTER_RIGHT_UPPER_US = 1410;
+inline constexpr int SERVO_CONTROL_CENTER_RIGHT_LOWER_US = 1425;
+inline constexpr int SERVO_CONTROL_CENTER_LEFT_LOWER_US = 1475;
 // ==== 3. 飞行时序：发射 -> 分级目标 -> 延迟开控 -> Pitch 剖面 ====
 
 
@@ -99,35 +106,52 @@ inline constexpr float LAUNCH_ACCEL_X_MG = 3800.0f;
 inline constexpr int LAUNCH_ACCEL_CONFIRM_MS = 10;
 // 发射瞬间用于初始化姿态积分的标称发射姿态（deg）。
 // 发射架几何固定，且发射前加速度计被推力/振动污染、锁存值不可靠，故直接给定。
-inline constexpr float LAUNCH_INITIAL_ROLL_DEG = 0.0f;
-inline constexpr float LAUNCH_INITIAL_PITCH_DEG = 30.0f;
+inline constexpr float LAUNCH_INITIAL_PITCH_DEG = 37.0f;
 
 // --- 分级控制目标 ---
-// 第一阶段：发射后 0 ~ STAGE_ONE_END_MS。
+// 第一阶段：发射后。第二阶段改由视觉 pixel 偏差触发，STAGE_ONE_END_MS 仅作名义时间参考。
+inline constexpr float LAUNCH_INITIAL_ROLL_DEG = 0.0f;
 inline constexpr int STAGE_ONE_END_MS = 1000;
 inline constexpr float STAGE_ONE_TARGET_X_RATE = 0.0f;
 inline constexpr float STAGE_ONE_TARGET_Z_RATE = 0.0f;
 inline constexpr float STAGE_ONE_TARGET_ROLL = 0.0f;
 inline constexpr float STAGE_ONE_TARGET_YAW = 0.0f;
 
-// 第二阶段：发射 STAGE_ONE_END_MS 之后。偏航目标设为 15 度，用于转向测试。
+// 第二阶段触发模式：
+// 1 = 时间触发（调试用）
+// 2 = 视觉 pixel 触发
+inline constexpr int STAGE_TWO_TRIGGER_MODE = 2;
+
+// 模式 1：发射后多少 ms 强制进入第二阶段。
+inline constexpr int STAGE_TWO_TIME_TRIGGER_MS = 1200;
+// 模式 1：进入第二阶段的方向，+1 或 -1。
+inline constexpr int STAGE_TWO_TIME_TRIGGER_SIGN = 1;
+
+// 第二阶段：视觉 pixel 偏差触发。负偏差时 Yaw + Roll 目标取反。
 inline constexpr float STAGE_TWO_TARGET_X_RATE = 0.0f;
 inline constexpr float STAGE_TWO_TARGET_Z_RATE = 0.0f;
 inline constexpr float STAGE_TWO_TARGET_ROLL = 0.0f;
-inline constexpr float STAGE_TWO_TARGET_YAW = 0.0f;
+inline constexpr float STAGE_TWO_TARGET_YAW = 15.0f;
 
-// 第二阶段偏航转向剖面：目标角在 STAGE_ONE_END_MS 后用 smoothstep 从
-// STAGE_ONE_TARGET_YAW 平滑过渡到 STAGE_TWO_TARGET_YAW，历时 PROFILE_MS。
-// 剖面速率作为 z 轴角速度前馈；两端速率为 0，避免线性斜坡末端突撤前馈造成超调。
-inline constexpr int STAGE_TWO_YAW_PROFILE_DURATION_MS = 300;
+// 第二阶段视觉标定窗口：发射后 650~750ms 统计 yaw=0 估计后的 pixel_x 平均值。
+inline constexpr int STAGE_TWO_PIXEL_CALIB_START_MS = 650;
+inline constexpr int STAGE_TWO_PIXEL_CALIB_END_MS = 750;
+// 视觉 pixel 偏差触发阈值：dev < 0 使用左阈值，dev > 0 使用右阈值。
+inline constexpr int STAGE_TWO_PIXEL_THRESHOLD_LEFT_PX  = 18;
+inline constexpr int STAGE_TWO_PIXEL_THRESHOLD_RIGHT_PX = 14;
+
+// yaw 引起的 pixel_x 偏移补偿：
+// delta pixel_x(t + 15 ms) ~= -27.05 * delta yaw(t)
+inline constexpr float STAGE_TWO_PIXEL_YAW_GAIN_PX_PER_DEG = 27.05f;
+inline constexpr int   STAGE_TWO_PIXEL_YAW_DELAY_MS = 15;
 
 // --- 延迟开控 ---
 inline constexpr int CONTROL_START_DELAY_MS = 70;
 
 // --- Pitch 剖面 ---
 inline constexpr float PITCH_PROFILE_START_DEG = 30.0f;
-inline constexpr float PITCH_PROFILE_END_DEG = -24.3f;
-inline constexpr int PITCH_PROFILE_DURATION_MS = 1696;
+inline constexpr float PITCH_PROFILE_END_DEG = -34.0f;
+inline constexpr int PITCH_PROFILE_DURATION_MS = 1800;
 
 // ==== 4. 记录与回传 ====
 
@@ -138,7 +162,7 @@ inline constexpr int CAR_DATA_PRE_RECORD_MS = 100;
 // 视频内录开关：
 // 1 = 录制视频（clone + JPEG + 写入 MCAP）
 // 0 = 不录制视频，仅保留视觉检测数据
-inline constexpr int ENABLE_VIDEO_RECORDING = 0;
+inline constexpr int ENABLE_VIDEO_RECORDING = 1;
 
 // MCAP 自动上传目标。
 inline constexpr const char* MCAP_UPLOAD_USER = "orange";
@@ -193,31 +217,24 @@ inline constexpr float GYRO_KF_ANGULAR_ACCEL_STD_Z = 0.85f;
 // ==== 7. 视觉：相机 / 检测 / 图像流 ====
 
 
-// 相机参数 (OV5647)
+// 相机参数 (IMX219)
 inline constexpr int   CAM_WIDTH             = 640;
 inline constexpr int   CAM_HEIGHT            = 480;
-inline constexpr int   CAM_CROP_WIDTH        = 1280;
-inline constexpr int   CAM_CROP_HEIGHT       = 960;
-inline constexpr int   CAM_CROP_X            = 1000;
+inline constexpr int   CAM_CROP_WIDTH        = 640;
+inline constexpr int   CAM_CROP_HEIGHT       = 480;
+inline constexpr int   CAM_CROP_X            = 1320;
 inline constexpr int   CAM_CROP_Y            = 752;
-inline constexpr int   CAM_EXPOSURE_TIME_US  = 500;
+inline constexpr int   CAM_EXPOSURE_TIME_US  = 3000;
 inline constexpr float CAM_BRIGHTNESS        = 0.0f;
 inline constexpr int   CAM_FPS               = 200;
 inline constexpr int   CAM_COLOUR_TEMP       = 6100;
 
-// 检测参数 (HSV 阈值 / ROI / 圆形度)
-inline constexpr int    HSV_H_LOW                     = 50;
-inline constexpr int    HSV_H_HIGH                    = 80;
-inline constexpr int    HSV_S_LOW                     = 22;
-inline constexpr int    HSV_S_HIGH                    = 255;
-inline constexpr int    HSV_V_LOW                     = 90;
-inline constexpr int    HSV_V_HIGH                    = 255;
-inline constexpr int    ROI_WIDTH                     = 200;
-inline constexpr int    ROI_HEIGHT                    = 200;
-inline constexpr double BEST_CIRCULARITY_STANDARD     = 0.60;
+// 检测参数（Bayer 绿色差异阈值 / 跟踪 ROI）
 inline constexpr int DIFF_THRESHOLD = 80;
+inline constexpr int ROI_WIDTH      = 200;
+inline constexpr int ROI_HEIGHT     = 200;
 
-// 图像流传输参数
+// 图所像流传输参数
 inline constexpr const char* STREAM_HOST        = "192.168.44.29";
 inline constexpr int         STREAM_PORT        = 8080;
 inline constexpr int         JPEG_QUALITY       = 70;

@@ -22,7 +22,7 @@ public:
                  float target_roll, float target_pitch, float target_yaw,
                  float gyro_x, float gyro_y, float gyro_z,
                  float roll, float pitch, float yaw,
-                 float dt);
+                 float dt, bool stage_two, float output_scale);
 
     // 顺序均为 roll/yaw/pitch（索引 0/1/2）；外环单位 deg/s，内环单位 us。
     const std::array<float, 3>& pid_outer_outputs() const {

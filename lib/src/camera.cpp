@@ -97,10 +97,10 @@ bool Camera::start()
         int64_t fd_us = 1'000'000 / m_fps;
         request->controls().set(libcamera::controls::FrameDurationLimits,
             libcamera::Span<const int64_t, 2>({fd_us, fd_us}));
-        // if (get_crop())
-        // {
-        //     request->controls().set(libcamera::controls::ScalerCrop, m_center_crop);
-        // }
+        if (get_crop())
+        {
+            request->controls().set(libcamera::controls::ScalerCrop, m_center_crop);
+        }
         const std::unique_ptr<libcamera::FrameBuffer> &buffer = buffers[i];
         int ret = request->addBuffer(m_stream, buffer.get());
         if (ret < 0)

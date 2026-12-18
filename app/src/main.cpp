@@ -15,6 +15,8 @@
 
 #include <chrono>
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdint>
 #include <deque>
 #include <thread>
@@ -26,7 +28,7 @@
 
 std::atomic<bool> g_running{true};
 std::atomic<VisionData> g_vision_data;
-std::atomic<int> g_flying_state{0};// 飞行状态：0=PRE_FLIGHT，1=FLIGHT，2=FLIGHT_END。
+std::atomic<int> g_flying_state{0};// 飞行状态：0=PRE_FLIGHT，1=STAGE_ONE，2=STAGE_TWO，3=FLIGHT_END。
 std::atomic<long long> g_flight_duration_ms{0};// 当前飞行时长（毫秒），由 dart_control 每循环更新，全程序可读；未飞行时为 0。
 
 void signal_handler(int)
@@ -109,6 +111,53 @@ void dart_control(Capturer& capturer)
     auto launch_cond_start = std::chrono::steady_clock::now();
     bool launch_cond_active = false;
     bool attitude_integration_started = false;
+
+    // 第二阶段视觉触发状态。
+    bool pixel_calib_done = false;
+    bool pixel_calib_valid = false;
+    bool pixel_calib_failed_reported = false;
+    double pixel_calib_sum = 0.0;
+    int pixel_calib_count = 0;
+    float calibrated_pixel_x = 0.0f;
+    bool stage_two_entered = false;
+    int stage_two_sign = 1;
+
+    // yaw 历史缓存：用于估计 15 ms 前的 yaw，进而把 pixel_x 折算到 yaw=0。
+    constexpr std::size_t kYawHistorySize = 256;
+    std::array<float, kYawHistorySize> yaw_history{};
+    std::array<long long, kYawHistorySize> yaw_history_ms{};
+    std::size_t yaw_history_index = 0;
+    std::size_t yaw_history_count = 0;
+
+    auto yaw_delayed_by = [&](long long now_ms, int delay_ms) -> float {
+        if (yaw_history_count == 0) {
+            return 0.0f;
+        }
+
+        const long long target_ms = now_ms - delay_ms;
+        const std::size_t n =
+            std::min<std::size_t>(yaw_history_count, kYawHistorySize);
+        long long best_diff = -1;
+        float best_yaw = 0.0f;
+
+        for (std::size_t k = 0; k < n; ++k) {
+            const std::size_t idx =
+                (yaw_history_index + kYawHistorySize - 1 - k) % kYawHistorySize;
+            const long long diff = yaw_history_ms[idx] - target_ms;
+            if (diff <= 0 && (best_diff < 0 || -diff < best_diff)) {
+                best_diff = -diff;
+                best_yaw = yaw_history[idx];
+            }
+        }
+
+        if (best_diff < 0) {
+            const std::size_t oldest =
+                (yaw_history_index + kYawHistorySize - n) % kYawHistorySize;
+            return yaw_history[oldest];
+        }
+        return best_yaw;
+    };
+
     struct PreRecordedCarData
     {
         std::chrono::steady_clock::time_point captured_at;
@@ -196,6 +245,17 @@ void dart_control(Capturer& capturer)
                     flying_start_timer = now;
                     g_flight_duration_ms.store(0);  // 发射瞬间归零计时
                     g_flying_state.store(1);
+                    // 重置第二阶段视觉标定/触发状态。
+                    pixel_calib_done = false;
+                    pixel_calib_valid = false;
+                    pixel_calib_failed_reported = false;
+                    pixel_calib_sum = 0.0;
+                    pixel_calib_count = 0;
+                    calibrated_pixel_x = 0.0f;
+                    stage_two_entered = false;
+                    stage_two_sign = 1;
+                    yaw_history_index = 0;
+                    yaw_history_count = 0;
                 }
             }
             else
@@ -245,39 +305,132 @@ void dart_control(Capturer& capturer)
         //==================================================
         //====================== 控制 =======================
         //==================================================
-        if (flying_state == 1)
+        if (flying_state == 1 || flying_state == 2)
         {
             // 输入目标和实测姿态，执行一次双环 PID 控制。
             auto flying_process_timer = std::chrono::steady_clock::now();
             auto flying_duration_ms = std::chrono::duration_cast<std::chrono::milliseconds>(flying_process_timer - flying_start_timer);
             g_flight_duration_ms.store(flying_duration_ms.count());  // 更新全局飞行时长
-            const bool stage_one =
-                g_flight_duration_ms.load() < config::STAGE_ONE_END_MS;
-            const float target_x_rate = stage_one ? config::STAGE_ONE_TARGET_X_RATE : config::STAGE_TWO_TARGET_X_RATE;
-            float target_z_rate = stage_one ? config::STAGE_ONE_TARGET_Z_RATE : config::STAGE_TWO_TARGET_Z_RATE;
-            const float target_roll = stage_one ? config::STAGE_ONE_TARGET_ROLL : config::STAGE_TWO_TARGET_ROLL;
+            const long long flight_ms = g_flight_duration_ms.load();
 
-            // 第二阶段偏航转向：smoothstep 平滑剖面，并在剖面期间把目标角速度作为
-            // z 轴前馈喂给内环。两端速率为 0，避免线性斜坡末端突撤前馈造成的超调。
-            float target_yaw = stage_one ? config::STAGE_ONE_TARGET_YAW : config::STAGE_TWO_TARGET_YAW;
-            if (!stage_one)
-            {
-                const float yaw_delta =
-                    config::STAGE_TWO_TARGET_YAW - config::STAGE_ONE_TARGET_YAW;
-                const float profile_duration_s =
-                    static_cast<float>(config::STAGE_TWO_YAW_PROFILE_DURATION_MS) / 1000.0f;
-                const float profile_t = std::clamp(
-                    static_cast<float>(g_flight_duration_ms.load() - config::STAGE_ONE_END_MS)
-                        / static_cast<float>(config::STAGE_TWO_YAW_PROFILE_DURATION_MS),
-                    0.0f, 1.0f);
-                const float smooth = profile_t * profile_t * (3.0f - 2.0f * profile_t);
-                target_yaw = config::STAGE_ONE_TARGET_YAW + yaw_delta * smooth;
-                target_z_rate += yaw_delta * 6.0f * profile_t * (1.0f - profile_t)
-                    / profile_duration_s;
+            yaw_history[yaw_history_index] = yaw;
+            yaw_history_ms[yaw_history_index] = flight_ms;
+            yaw_history_index = (yaw_history_index + 1) % kYawHistorySize;
+            if (yaw_history_count < kYawHistorySize) {
+                ++yaw_history_count;
             }
 
-            // Pitch 剖面：从开控瞬间开始计时，PITCH_PROFILE_DURATION_MS 内
-            // 目标俯仰由 START 线性变到 END；到达 END 后保持，前馈清零。
+            if (config::STAGE_TWO_TRIGGER_MODE == 1)
+            {
+                // 调试模式 1：发射后固定时间进入第二阶段。
+                if (!stage_two_entered
+                    && flight_ms >= config::STAGE_TWO_TIME_TRIGGER_MS)
+                {
+                    stage_two_entered = true;
+                    stage_two_sign =
+                        (config::STAGE_TWO_TIME_TRIGGER_SIGN >= 0) ? 1 : -1;
+                    g_flying_state.store(2);
+                    flying_state = 2;
+                    std::cerr << "[INFO] Stage 2 triggered by time: t="
+                              << flight_ms << "ms sign="
+                              << stage_two_sign << std::endl;
+                }
+            }
+            else
+            {
+                // 调试模式 2：视觉 pixel 标定 + 偏差触发。
+                if (!pixel_calib_done)
+                {
+                    if (flight_ms >= config::STAGE_TWO_PIXEL_CALIB_START_MS
+                        && flight_ms < config::STAGE_TWO_PIXEL_CALIB_END_MS)
+                    {
+                        const VisionData vd = g_vision_data.load();
+                        if (vd.m_target_status == 1)
+                        {
+                            const float yaw_ref = yaw_delayed_by(
+                                flight_ms,
+                                config::STAGE_TWO_PIXEL_YAW_DELAY_MS);
+                            const float pixel_x_yaw0 =
+                                static_cast<float>(vd.m_target_pixel_x)
+                                + config::STAGE_TWO_PIXEL_YAW_GAIN_PX_PER_DEG
+                                      * yaw_ref;
+                            pixel_calib_sum += pixel_x_yaw0;
+                            ++pixel_calib_count;
+                        }
+                    }
+                    else if (flight_ms >= config::STAGE_TWO_PIXEL_CALIB_END_MS)
+                    {
+                        pixel_calib_done = true;
+                        if (pixel_calib_count > 0)
+                        {
+                            calibrated_pixel_x =
+                                static_cast<float>(pixel_calib_sum / pixel_calib_count);
+                            pixel_calib_valid = true;
+                            std::cout << "[INFO] Stage-2 pixel calibration: avg="
+                                      << calibrated_pixel_x << " count="
+                                      << pixel_calib_count << std::endl;
+                        }
+                        else if (!pixel_calib_failed_reported)
+                        {
+                            std::cerr << "[WARN] Stage-2 pixel calibration failed: "
+                                         "no valid target frames in calibration window."
+                                      << std::endl;
+                            pixel_calib_failed_reported = true;
+                        }
+                    }
+                }
+
+                // 标定完成后，pixel 偏差超过阈值即进入第二阶段。
+                if (!stage_two_entered && pixel_calib_done && pixel_calib_valid
+                    && flight_ms >= config::STAGE_TWO_PIXEL_CALIB_END_MS)
+                {
+                    const VisionData vd = g_vision_data.load();
+                    if (vd.m_target_status == 1)
+                    {
+                        const float yaw_ref = yaw_delayed_by(
+                            flight_ms,
+                            config::STAGE_TWO_PIXEL_YAW_DELAY_MS);
+                        const float pixel_x_yaw0 =
+                            static_cast<float>(vd.m_target_pixel_x)
+                            + config::STAGE_TWO_PIXEL_YAW_GAIN_PX_PER_DEG
+                                  * yaw_ref;
+                        const float dev = pixel_x_yaw0 - calibrated_pixel_x;
+                        const float threshold_left =
+                            static_cast<float>(
+                                config::STAGE_TWO_PIXEL_THRESHOLD_LEFT_PX);
+                        const float threshold_right =
+                            static_cast<float>(
+                                config::STAGE_TWO_PIXEL_THRESHOLD_RIGHT_PX);
+                        if (dev > threshold_right || dev < -threshold_left)
+                        {
+                            stage_two_entered = true;
+                            stage_two_sign = (dev > 0.0f) ? 1 : -1;
+                            g_flying_state.store(2);
+                            flying_state = 2;
+                            std::cerr << "[INFO] Stage 2 triggered by pixel: dev="
+                                      << dev << " sign=" << stage_two_sign << std::endl;
+                        }
+                    }
+                }
+            }
+
+            const bool stage_one = !stage_two_entered;
+            const float target_x_rate = stage_one
+                ? config::STAGE_ONE_TARGET_X_RATE
+                : stage_two_sign * config::STAGE_TWO_TARGET_X_RATE;
+            float target_z_rate = stage_one
+                ? config::STAGE_ONE_TARGET_Z_RATE
+                : stage_two_sign * config::STAGE_TWO_TARGET_Z_RATE;
+            const float target_roll = stage_one
+                ? config::STAGE_ONE_TARGET_ROLL
+                : stage_two_sign * config::STAGE_TWO_TARGET_ROLL;
+
+            // 第二阶段 yaw 目标直接切换到带符号的 STAGE_TWO_TARGET_YAW。
+            const float target_yaw = stage_one
+                ? config::STAGE_ONE_TARGET_YAW
+                : stage_two_sign * config::STAGE_TWO_TARGET_YAW;
+
+            // 线性 Pitch 剖面：从开控瞬间开始计时，START -> END，结束后保持。
             constexpr float kPitchProfileSlopeDps =
                 (config::PITCH_PROFILE_END_DEG - config::PITCH_PROFILE_START_DEG)
                 * 1000.0f / static_cast<float>(config::PITCH_PROFILE_DURATION_MS);
@@ -295,6 +448,31 @@ void dart_control(Capturer& capturer)
             const float pitch_rate_ff =
                 (pitch_profile_t_raw < 1.0f) ? kPitchProfileSlopeDps : 0.0f;
 
+            // 气动增益调度：速度越低，舵量放大越多，保持同样的气动力矩。
+            float aero_scale = 1.0f;
+            if (config::AERO_SCALE_ENABLE != 0)
+            {
+                const float t_s = std::clamp(
+                    static_cast<float>(g_flight_duration_ms.load()) / 1000.0f,
+                    0.0f, config::AERO_MODEL_MAX_TIME_S);
+                const float decay =
+                    std::exp(-config::AERO_MODEL_DECAY_PER_S * t_s);
+                const float vx = config::AERO_MODEL_VX0_MPS * decay;
+                const float vy = config::AERO_MODEL_VY0_MPS * decay
+                               + config::AERO_MODEL_VY_OFFSET_MPS;
+                const float v2 = vx * vx + vy * vy;
+                constexpr float kRef2 =
+                    config::AERO_REF_SPEED_MPS * config::AERO_REF_SPEED_MPS;
+                if (v2 > 1e-6f)
+                {
+                    aero_scale = kRef2 / v2;
+                }
+                aero_scale = std::clamp(
+                    aero_scale,
+                    config::AERO_SCALE_MIN,
+                    config::AERO_SCALE_MAX);
+            }
+
 
             if (attitude_integration_started)
             {
@@ -311,7 +489,9 @@ void dart_control(Capturer& capturer)
                     roll,
                     pitch,
                     yaw,
-                    attitude_algorithmer.m_dt_s);
+                    attitude_algorithmer.m_dt_s,
+                    stage_two_entered,
+                    aero_scale);
             }
 
         }
@@ -373,7 +553,7 @@ void dart_control(Capturer& capturer)
                 car_data_pre_record.pop_front();
             }
         }
-        else if (flying_state == 1)
+        else if (flying_state == 1 || flying_state == 2)
         {
             if (!pre_record_summary_reported)
             {
@@ -392,14 +572,14 @@ void dart_control(Capturer& capturer)
         }
 
         // 检测到撞击后切换为结束状态；
-        if (flying_state == 1
+        if ((flying_state == 1 || flying_state == 2)
             && attitude_algorithmer.m_frd_acc.x() < -config::LAUNCH_ACCEL_X_MG
             && g_flight_duration_ms.load()>1000)
         {
             // 落地后直接停止 PWM 输出，使舵机失能，不再打向固定一侧。
             attitude_controller.servo_driver_.disable();
-            flying_state = 2;
-            g_flying_state.store(2);
+            flying_state = 3;
+            g_flying_state.store(3);
             std::cerr << "[INFO] Flying Ending; servos disabled" << std::endl;
             std::this_thread::sleep_for(std::chrono::milliseconds(5000));
             // 控制已经结束，此时再回写发射前的数据，不影响飞行实时性。
@@ -533,7 +713,7 @@ void dart_vision(Capturer& capturer)
                 video_pre_record.pop_front();
             }
         }
-        else if (flying_state == 1)
+        else if (flying_state == 1 || flying_state == 2)
         {
             if (record_image)
             {
@@ -545,7 +725,7 @@ void dart_vision(Capturer& capturer)
                 vd.m_target_status, vd.m_frame_dt_ms, vd.m_video_fps,
                 captured_timestamp_ns);
         }
-        else if (flying_state == 2 && !visual_pre_record_written)
+        else if (flying_state == 3 && !visual_pre_record_written)
         {
             // 与控制数据一致：预录数据只在检测到飞行结束后回写，并保留原始时间戳。
             write_visual_pre_record();
@@ -554,7 +734,7 @@ void dart_vision(Capturer& capturer)
     }
 
     // 若结束状态与相机线程退出恰好同时发生，退出前仍保证完成预录回写。
-    if (g_flying_state.load() == 2)
+    if (g_flying_state.load() == 3)
     {
         write_visual_pre_record();
     }

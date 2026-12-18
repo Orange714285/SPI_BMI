@@ -32,7 +32,6 @@ private:
     int    m_diff_threshold      = config::DIFF_THRESHOLD;
     int    m_roi_width           = config::ROI_WIDTH;
     int    m_roi_height          = config::ROI_HEIGHT;
-    double m_best_circularity_standard = config::BEST_CIRCULARITY_STANDARD;
 
     State m_state = State::LOST;
 

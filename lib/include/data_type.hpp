@@ -17,8 +17,9 @@ struct VisionData
 enum class FlyingState : int
 {
     PRE_FLIGHT = 0,
-    FLIGHT = 1,
-    FLIGHT_END = 2,
+    STAGE_ONE = 1,
+    STAGE_TWO = 2,
+    FLIGHT_END = 3,
 };
 
 // Shared cross-thread state. The instance is owned by main() and passed to
